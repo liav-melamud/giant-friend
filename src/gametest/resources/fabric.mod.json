@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "giantfriend-test",
+	"version": "1.0.0",
+	"name": "Giant Friend tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["com.liav.giant.test.GiantScreenshotTest"]
+	},
+	"depends": { "giantfriend": "*" }
+}

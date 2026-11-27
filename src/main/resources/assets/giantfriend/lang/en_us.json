@@ -1,0 +1,18 @@
+{
+  "entity.giantfriend.giant": "Giant",
+  "key.giantfriend.talk": "Talk to the giant (hold)",
+  "key.category.giantfriend.giant": "Giant Friend",
+  "key.giantfriend.openmic": "Open mic (always listening)",
+  "key.giantfriend.menu": "Giant menu",
+  "block.giantfriend.coaster_track": "Coaster Track",
+  "block.giantfriend.coaster_station": "Coaster Station",
+  "block.giantfriend.ferris_station": "Ferris Wheel Station",
+  "block.giantfriend.carousel_station": "Carousel Station",
+  "block.giantfriend.arcade": "Target Game Machine",
+  "block.giantfriend.target": "Target",
+  "block.giantfriend.prize_wheel": "Prize Wheel",
+  "block.giantfriend.trampoline": "Trampoline",
+  "block.giantfriend.turbo": "Turbo Pad",
+  "block.giantfriend.coaster_cart": "Coaster Cart",
+  "itemGroup.giantfriend.park": "Giant Friend Park"
+}

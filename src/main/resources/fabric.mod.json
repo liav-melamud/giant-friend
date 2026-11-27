@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "giantfriend",
+	"version": "${version}",
+	"name": "Giant Friend - הענקית",
+	"description": "ענקית פי 10 ממך שמקשיבה לצ'אט: מרימה, סוחבת, חוצבת, נלחמת ומביאה דברים.",
+	"authors": [
+		"Liav"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/giantfriend/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.liav.giant.GiantFriendMod"
+		],
+		"client": [
+			"com.liav.giant.client.GiantFriendClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"mixins": [
+		{
+			"config": "giantfriend.client.mixins.json",
+			"environment": "client"
+		}
+	]
+}

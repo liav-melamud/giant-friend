@@ -1,0 +1,18 @@
+{
+  "entity.giantfriend.giant": "ענקית",
+  "key.giantfriend.talk": "לדבר עם הענקית (להחזיק)",
+  "key.category.giantfriend.giant": "הענקית",
+  "key.giantfriend.openmic": "מיקרופון פתוח (הענקית שומעת כל הזמן)",
+  "key.giantfriend.menu": "התפריט של הענקית",
+  "block.giantfriend.coaster_track": "מסילת רכבת הרים",
+  "block.giantfriend.coaster_station": "תחנת רכבת הרים",
+  "block.giantfriend.ferris_station": "תחנת גלגל ענק",
+  "block.giantfriend.carousel_station": "תחנת קרוסלה",
+  "block.giantfriend.arcade": "מכונת משחק המטרות",
+  "block.giantfriend.target": "מטרה",
+  "block.giantfriend.prize_wheel": "גלגל המזל",
+  "block.giantfriend.trampoline": "טרמפולינה",
+  "block.giantfriend.turbo": "משטח טורבו",
+  "block.giantfriend.coaster_cart": "קרון",
+  "itemGroup.giantfriend.park": "הפארק של הענקית"
+}
