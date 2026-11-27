@@ -1,5 +1,10 @@
 # Giant Friend (Hebrew)
 
+## ⬇️ [להוריד / Download](https://github.com/liav-melamud/giant-friend/releases/latest/download/giant-friend-1.1.0.jar)
+
+צריך Minecraft **26.3**, [Fabric Loader](https://fabricmc.net/use/installer/) ו-[Fabric API](https://modrinth.com/mod/fabric-api). את הקובץ שמים בתיקיית `mods`.
+Needs Minecraft **26.3**, Fabric Loader and Fabric API. Put the file in your `mods` folder.
+
 A Minecraft 26.3 Fabric mod: a giant anime friend you talk to in chat. She carries you, builds, plays games,
 and comes with a little sister, a rideable amusement park, a giant kindergarten and a doctor game.
 
