@@ -419,7 +419,18 @@ public class GiantEntity extends PathfinderMob {
 
 	// ---------- talking ----------
 
+	/** Goes up every time somebody writes in the chat, so an answer to you is never swallowed. */
+	static int chatTurn;
+	private String lastSaid;
+	private long lastSaidAt;
+	private int lastSaidTurn;
+
 	public void say(String msg) {
+		// the same line again and again (without you writing anything) is shown only once
+		if (msg.equals(lastSaid) && lastSaidTurn == chatTurn && level().getGameTime() - lastSaidAt < 20 * 30) return;
+		lastSaid = msg;
+		lastSaidAt = level().getGameTime();
+		lastSaidTurn = chatTurn;
 		msg = msg.replace("\uFE0F", ""); // the game font shows these "emoji style" marks as boxes
 		if (level() instanceof ServerLevel sl) {
 			sl.getServer().getPlayerList().broadcastSystemMessage(
@@ -433,6 +444,12 @@ public class GiantEntity extends PathfinderMob {
 	public void setBoss(ServerPlayer p) { this.boss = p; }
 	public Mode mode() { return mode; }
 	public Love love() { return love; }
+
+	/** Only when she's just standing or following - not in games, kidnapping, doctor trips or while you carry her. */
+	boolean canSquash() {
+		return !sister && love == Love.OK && (mode == Mode.IDLE || mode == Mode.FOLLOW) && carrier() == null
+				&& !isVehicle() && trip == null;
+	}
 	public Gift owed() { return owed; }
 
 	/** Any time you play with her, the 5-minute loneliness timer restarts. */
@@ -488,19 +505,29 @@ public class GiantEntity extends PathfinderMob {
 				say("אף אחד לא נוגע בך! 💢");
 			}
 		}
+		boolean titan = isTitan();
 		if (enemy != null) {
-			attack(level, enemy, (float) getAttributeValue(Attributes.ATTACK_DAMAGE), 10);
-			return;
+			if (!titan) {
+				attack(level, enemy, (float) getAttributeValue(Attributes.ATTACK_DAMAGE), 10);
+				return;
+			}
+			// a titan doesn't walk over to the monster (she'd walk right over you) - she zaps it from where she is
+			if (attackCooldown <= 0) {
+				attackCooldown = 10;
+				hitAnimation();
+				enemy.hurtServer(level, damageSources().mobAttack(this), (float) getAttributeValue(Attributes.ATTACK_DAMAGE));
+			}
 		}
 		lookAtBoss();
-		double dist = distanceTo(boss);
-		if (dist > 14) walkTo(boss.position(), 1.0);
+		double dist = flatDistanceToBoss();
+		double keep = keepDistance();
+		if (dist > keep) walkTo(towardBoss(keep - 2), 1.0); // close enough: she stays put, so she never walks onto you
 		// stuck in blocks, or left far behind? she just teleports to you
 		if (tickCount % 20 == 0) {
-			if (dist > 14 && dist > lastFollowDist - 1.0) stuckTicks += 20;
+			if (dist > keep && dist > lastFollowDist - 1.0) stuckTicks += 20;
 			else stuckTicks = 0;
 			lastFollowDist = dist;
-			if (stuckTicks >= 80 || dist > 72) {
+			if (stuckTicks >= 80 || dist > keep + 58) {
 				teleportToBoss();
 				if (level().getGameTime() - lastTeleportLine > 400) {
 					lastTeleportLine = level().getGameTime();
@@ -508,6 +535,24 @@ public class GiantEntity extends PathfinderMob {
 				}
 			}
 		}
+	}
+
+	/** How far from you she stops: the bigger she is (or you are), the further. */
+	private double keepDistance() {
+		return Math.max(14, getBbWidth() / 2 + boss.getBbWidth() / 2 + 10);
+	}
+
+	private double flatDistanceToBoss() {
+		return Math.hypot(boss.getX() - getX(), boss.getZ() - getZ());
+	}
+
+	/** The spot on the line between you and her that is {@code away} blocks from you (on her side). */
+	private Vec3 towardBoss(double away) {
+		Vec3 d = position().subtract(boss.position()).multiply(1, 0, 1);
+		if (d.lengthSqr() < 0.01) d = boss.getLookAngle().multiply(1, 0, 1);
+		if (d.lengthSqr() < 0.01) d = new Vec3(0, 0, 1);
+		d = d.normalize().scale(away);
+		return new Vec3(boss.getX() + d.x, getY(), boss.getZ() + d.z);
 	}
 
 	private double lastFollowDist;
@@ -530,7 +575,7 @@ public class GiantEntity extends PathfinderMob {
 	public void teleportToBoss() {
 		if (boss == null || !(level() instanceof ServerLevel sl) || boss.level() != level()) return;
 		stuckTicks = 0;
-		double back = getBbWidth() / 2 + 3;
+		double back = getBbWidth() / 2 + boss.getBbWidth() / 2 + (isTitan() ? 10 : 3);
 		Vec3 look = boss.getLookAngle().multiply(1, 0, 1);
 		if (look.lengthSqr() < 1e-4) look = new Vec3(0, 0, 1);
 		look = look.normalize();
@@ -544,7 +589,7 @@ public class GiantEntity extends PathfinderMob {
 			setDeltaMovement(Vec3.ZERO);
 			getNavigation().stop();
 			teleportTo(x, y, z);
-			lastFollowDist = distanceTo(boss);
+			lastFollowDist = flatDistanceToBoss();
 			return;
 		}
 	}
@@ -588,6 +633,7 @@ public class GiantEntity extends PathfinderMob {
 			var ps = boss.getAttribute(Attributes.SCALE);
 			if (ps != null) ps.setBaseValue(Math.max(MIN_PLAYER_SIZE, Math.min(MAX_SIZE, ps.getBaseValue() * scale / before)));
 		}
+		noPhysics = scale > TITAN; // set first, so the game doesn't search the whole area for free space (a long freeze)
 		getAttribute(Attributes.SCALE).setBaseValue(scale);
 		// small giants walk a bit slower and climb less, so they don't zoom around
 		getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(scale > TITAN ? Math.min(1.5, 0.45 * scale / TITAN)
@@ -595,6 +641,10 @@ public class GiantEntity extends PathfinderMob {
 		getAttribute(Attributes.STEP_HEIGHT).setBaseValue(Math.max(1.0, Math.min(scale, 20)));
 		refreshDimensions();
 		if (onGround() || scale > 1) teleportTo(getX(), getY(), getZ()); // re-sync position after the size change
+		// she grew right on top of you? she moves aside
+		if (scale > before && scale >= 8 && boss != null && boss.level() == level() && !boss.isPassenger() && !bossOnTop()
+				&& entityData.get(CARRIER) == -1 && flatDistanceToBoss() < getBbWidth() / 2 + boss.getBbWidth() / 2 + 2)
+			teleportToBoss();
 	}
 
 	// ---------- you drive her ----------
@@ -1771,10 +1821,10 @@ public class GiantEntity extends PathfinderMob {
 		for (net.minecraft.world.entity.item.ItemEntity ie : level.getEntitiesOfClass(
 				net.minecraft.world.entity.item.ItemEntity.class, area)) {
 			ItemStack s = ie.getItem();
-			if (isGift(s)) {
+			// only what a player threw to her - not what zombies and other monsters drop
+			if (ie.getOwner() instanceof Player && isGift(s)) {
 				ItemStack one = s.copyWithCount(1);
-				s.shrink(1);
-				if (s.isEmpty()) ie.discard();
+				ie.discard(); // the whole pile at once, with one "thank you"
 				receiveGift(one);
 				return;
 			}
@@ -1973,6 +2023,11 @@ public class GiantEntity extends PathfinderMob {
 	private void tickMoodAndGreeting(ServerLevel level) {
 		long now = level.getGameTime();
 		if (progress.firstDay < 0) progress.firstDay = day();
+		// a short start guide, only once, a few seconds after you first meet her
+		if (!sister && tickCount > 100 && !progress.counters.containsKey("guide")) {
+			progress.counters.put("guide", 1);
+			say("👋 היי! שלושה דברים להתחלה: לוחצים G לתפריט עם הכל, כותבים לי בצ'אט (למשל \"תרימי אותי\"), וכותבים \"הוראות\" כדי לקבל ספר הסברים 📖");
+		}
 		if (now > progress.moodUntil) {
 			Progress.Mood[] all = Progress.Mood.values();
 			Progress.Mood m = all[random.nextInt(all.length)];

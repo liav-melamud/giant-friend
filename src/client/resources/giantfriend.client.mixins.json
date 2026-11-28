@@ -2,6 +2,6 @@
 	"required": true,
 	"package": "com.liav.giant.client.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"client": ["PlayerSkinMixin"],
+	"client": ["PlayerSkinMixin", "HugeShadowMixin", "HugeBubbleMixin", "GiantHeartsMixin"],
 	"injectors": { "defaultRequire": 1 }
 }

@@ -115,6 +115,8 @@ public class GiantFriendMod implements ModInitializer {
 
 		// the big kindergarten: you stay inside, and can't break it
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(GardenLock::tick);
+		// big you: higher jumps, longer reach, smashing; under her feet: squashed
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(BigAndSmall::tick);
 		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
 				!(player instanceof ServerPlayer p && GardenLock.protects(p, pos)));
 		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((from, to, alive) -> GardenLock.copy(from, to));
@@ -280,6 +282,8 @@ public class GiantFriendMod implements ModInitializer {
 			java.lang.reflect.Field max = net.minecraft.world.entity.ai.attributes.RangedAttribute.class.getDeclaredField("maxValue");
 			max.setAccessible(true);
 			max.setDouble(attr, GiantEntity.MAX_SIZE);
+			// a huge you can click on things far below (normal limit: 64 blocks)
+			max.setDouble(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE.value(), 256);
 			// and you can shrink to 1/100 when you ride her while she shrinks
 			java.lang.reflect.Field min = net.minecraft.world.entity.ai.attributes.RangedAttribute.class.getDeclaredField("minValue");
 			min.setAccessible(true);

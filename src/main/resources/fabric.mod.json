@@ -25,6 +25,7 @@
 		"fabric-api": "*"
 	},
 	"mixins": [
+		"giantfriend.mixins.json",
 		{
 			"config": "giantfriend.client.mixins.json",
 			"environment": "client"

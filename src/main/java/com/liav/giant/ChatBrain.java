@@ -37,6 +37,7 @@ public final class ChatBrain {
 
 	/** viaBrain = this text came from her AI brain's translation, so don't ask the brain again. */
 	public static void onChat(ServerPlayer player, String raw, boolean viaBrain) {
+		GiantEntity.chatTurn++;
 		raw = English.translate(raw);
 		String first = " " + raw.toLowerCase(Locale.ROOT) + " ";
 		if (has(first, "ספר הוראות", "הוראות", "איך משחקים")) {
