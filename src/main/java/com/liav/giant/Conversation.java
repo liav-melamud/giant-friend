@@ -1,5 +1,9 @@
 package com.liav.giant;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.server.level.ServerPlayer;
@@ -18,8 +22,31 @@ final class Conversation {
 		return has(t, "כן", "בטח", "ברור", "בסדר", "אוקיי", "אוקי", "סבבה", "מסכים", "yes", "yeah", "ok", "okay", "sure");
 	}
 
-	static boolean no(String t) {
-		return has(t, "לא", "ממש לא", "אין מצב", "no", "nope", "never");
+	/**
+	 * Is the whole message a "no" to what she asked? "לא", "לא תודה", "לא רוצה לשחק" - yes.
+	 * "אני רוצה חיים, לא בלוקים" - no, that "לא" is about something else.
+	 * topic = more words that belong to her question.
+	 */
+	static boolean no(String t, String... topic) {
+		Set<String> about = new HashSet<>(ABOUT_NO);
+		for (String s : topic) about.addAll(words(s));
+		List<String> w = words(t.replace("אין מצב", "לא"));
+		w.removeIf(FILLER::contains);
+		if (w.isEmpty() || !NO_WORDS.contains(w.get(0))) return false;
+		return about.containsAll(w);
+	}
+
+	private static final Set<String> NO_WORDS = Set.of("לא", "no", "nope", "never", "ביטול");
+	private static final Set<String> FILLER = Set.of("ענקית", "ענק", "giant", "אבל", "אז", "נו", "אני", "ממש", "עכשיו", "תודה", "וואלה", "אוף",
+			"i", "thanks", "thank", "you", "now");
+	private static final Set<String> ABOUT_NO = Set.of("לא", "no", "nope", "never", "ביטול", "רוצה", "בא", "לי", "מסכים", "מסכימה", "בסדר", "טוב",
+			"מעוניין", "לשחק", "משחק", "איתך", "את", "זה", "בזה", "כזה", "יודע", "כרגע", "יותר", "בכלל", "סליחה", "אוהב", "אותך",
+			"want", "to", "play", "it", "that", "dont", "do", "not", "way");
+
+	private static List<String> words(String s) {
+		List<String> out = new ArrayList<>();
+		for (String w : s.split("[^\\p{L}\\p{N}']+")) if (!w.isEmpty()) out.add(w);
+		return out;
 	}
 
 	/** Answers what she just asked. Returns false if this message isn't an answer to it. */
@@ -44,14 +71,14 @@ final class Conversation {
 				}
 			}
 			case FEELING -> {
-				if (has(t, "טוב", "מצוין", "מעולה", "סבבה", "אחלה", "בסדר", "good", "great", "fine")) {
-					g.setAsk(Ask.NONE);
-					g.say("יאיי! 😄 אז בוא נעשה משהו כיף! " + idea());
-					return true;
-				}
 				if (has(t, "רע", "עצוב", "לא טוב", "ככה ככה", "משעמם", "bad", "sad")) {
 					g.setAsk(Ask.NONE);
 					g.say("אוי 🥺 בוא אליי... תגיד \"תחבקי אותי\" ואני אתן לך חיבוק ענק 🤗");
+					return true;
+				}
+				if (has(t, "טוב", "מצוין", "מעולה", "סבבה", "אחלה", "בסדר", "good", "great", "fine")) {
+					g.setAsk(Ask.NONE);
+					g.say("יאיי! 😄 אז בוא נעשה משהו כיף! " + idea());
 					return true;
 				}
 			}
@@ -168,8 +195,7 @@ final class Conversation {
 			return true;
 		}
 		if (no(t)) {
-			g.setAsk(Ask.PLAY_AGAIN);
-			g.say(pick("לא? 🥺 אז מה כן? רוצה לשחק איתי?", "למה לא?! 😤 טוב... אז תגיד לי מה בא לך. רוצה לשחק?"));
+			g.say("לא למה? 🤔 לא שאלתי אותך כלום עכשיו... תגיד לי מה לא, או תכתוב \"עצרי\"");
 			return true;
 		}
 		return false;

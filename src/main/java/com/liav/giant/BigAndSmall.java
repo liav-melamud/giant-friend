@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
@@ -24,6 +26,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -66,16 +70,18 @@ final class BigAndSmall {
 	// ---------- the bigger you are, the higher you jump (about as many blocks as your size) ----------
 
 	private static void boosts(ServerPlayer p, double scale) {
-		double jump = 0, fall = 0, reach = 0;
+		double jump = 0, fall = 0, reach = 0, blockReach = 0;
 		if (scale > 1.01) {
 			double height = 1.25 + (scale - 1); // size 10 = about 10 blocks, size 100 = about 100
 			jump = jumpSpeed(height) - 0.42;
 			fall = height + 4;                  // and landing doesn't hurt
 			reach = (scale - 1) * 2;            // so you can still point at her and click
+			blockReach = (scale - 1) * 3;       // the ground is far below - still easy to break and place
 		}
 		set(p, Attributes.JUMP_STRENGTH, jump);
 		set(p, Attributes.SAFE_FALL_DISTANCE, fall);
 		set(p, Attributes.ENTITY_INTERACTION_RANGE, reach);
+		set(p, Attributes.BLOCK_INTERACTION_RANGE, blockReach);
 	}
 
 	/** The jump speed that reaches this height with Minecraft's gravity. */
@@ -97,6 +103,55 @@ final class BigAndSmall {
 			if (old != null) a.removeModifier(BOOST);
 		} else if (old == null || Math.abs(old.amount() - add) > 1e-6) {
 			a.addOrUpdateTransientModifier(new AttributeModifier(BOOST, add, AttributeModifier.Operation.ADD_VALUE));
+		}
+	}
+
+	// ---------- the bigger you are, the more blocks come out with one hit ----------
+
+	/** The side of the square you break: 1 block, then 2x2, 3x3... up to 6x6 at size 100. */
+	static int breakWidth(double scale) {
+		return scale >= SMASH_SIZE ? 6 : scale >= 50 ? 5 : scale >= 25 ? 4 : scale >= 10 ? 3 : scale >= 3 ? 2 : 1;
+	}
+
+	/** Which side of the block each player is hitting (the square lies flat on that side). */
+	private static final Map<UUID, Direction> hitSide = new HashMap<>();
+	private static boolean breakingSquare;
+
+	static void registerBigBreak() {
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> {
+			if (!breakingSquare && player instanceof ServerPlayer p && breakWidth(p.getScale()) > 1) {
+				HitResult hit = p.pick(p.blockInteractionRange() + 2, 1f, false);
+				hitSide.put(p.getUUID(), hit instanceof BlockHitResult b && b.getBlockPos().equals(pos) ? b.getDirection() : Direction.UP);
+			}
+			return true;
+		});
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+			if (breakingSquare || !(player instanceof ServerPlayer p)) return;
+			Direction side = hitSide.remove(p.getUUID());
+			// sneaking = just one block, for careful work
+			if (side == null || p.isShiftKeyDown()) return;
+			breakSquare(p, pos.immutable(), side.getAxis(), breakWidth(p.getScale()));
+		});
+	}
+
+	private static void breakSquare(ServerPlayer p, BlockPos middle, Direction.Axis axis, int width) {
+		ServerLevel level = p.level();
+		int from = -(width - 1) / 2;
+		breakingSquare = true;
+		try {
+			for (int a = from; a < from + width; a++)
+				for (int b = from; b < from + width; b++) {
+					BlockPos pos = axis == Direction.Axis.Y ? middle.offset(a, 0, b)
+							: axis == Direction.Axis.X ? middle.offset(0, a, b) : middle.offset(a, b, 0);
+					if (pos.equals(middle)) continue;
+					BlockState st = level.getBlockState(pos);
+					float hard = st.getDestroySpeed(level, pos);
+					// never bedrock / obsidian / water, chests and other things that hold your stuff
+					if (st.isAir() || hard < 0 || hard >= 50 || st.hasBlockEntity() || GardenLock.protects(p, pos)) continue;
+					p.gameMode.destroyBlock(pos); // drops and tool wear like a normal break
+				}
+		} finally {
+			breakingSquare = false;
 		}
 	}
 
@@ -130,10 +185,21 @@ final class BigAndSmall {
 		}
 	}
 
+	/** Your hearts are still missing after a squash. */
+	static boolean weak(ServerPlayer p) {
+		return pampered.containsKey(p.getUUID()) || missing.containsKey(p.getUUID());
+	}
+
+	/** You asked her for endless hearts - then nothing can squash you either. */
+	private static boolean endless(ServerPlayer p) {
+		MobEffectInstance r = p.getEffect(MobEffects.RESISTANCE);
+		return r != null && r.isInfiniteDuration() && r.getAmplifier() >= 4;
+	}
+
 	// ---------- under her feet: squashed! down to half a heart, never lower ----------
 
 	private static void squash(ServerPlayer p, long now) {
-		if (p.isCreative() || p.isPassenger() || pampered.containsKey(p.getUUID()) || p.entityTags().contains(BodyTrip.INSIDE)) return;
+		if (p.isCreative() || p.isPassenger() || endless(p) || pampered.containsKey(p.getUUID()) || p.entityTags().contains(BodyTrip.INSIDE)) return;
 		for (GiantEntity g : p.level().getEntitiesOfClass(GiantEntity.class, p.getBoundingBox().inflate(40))) {
 			if (g.bossPlayer() != p || !g.canSquash() || g.ratioTo(p) < 5 || g.isStandingOnTop(p, 0.3)) continue;
 			double up = p.getY() - g.getY();

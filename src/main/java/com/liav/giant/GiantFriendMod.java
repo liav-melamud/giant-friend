@@ -119,6 +119,13 @@ public class GiantFriendMod implements ModInitializer {
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(BigAndSmall::tick);
 		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
 				!(player instanceof ServerPlayer p && GardenLock.protects(p, pos)));
+		Activity.register();
+		BigPowers.register();
+		Battles.register();
+		MiniGames.register();
+		Family.register();
+		LifeTogether.register();
+		BigAndSmall.registerBigBreak(); // after the garden lock, so protected blocks never count
 		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((from, to, alive) -> GardenLock.copy(from, to));
 
 		// doctor tools (right click while inside her body)
@@ -284,6 +291,7 @@ public class GiantFriendMod implements ModInitializer {
 			max.setDouble(attr, GiantEntity.MAX_SIZE);
 			// a huge you can click on things far below (normal limit: 64 blocks)
 			max.setDouble(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE.value(), 256);
+			max.setDouble(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE.value(), 512);
 			// and you can shrink to 1/100 when you ride her while she shrinks
 			java.lang.reflect.Field min = net.minecraft.world.entity.ai.attributes.RangedAttribute.class.getDeclaredField("minValue");
 			min.setAccessible(true);

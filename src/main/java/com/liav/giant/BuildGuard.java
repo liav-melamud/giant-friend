@@ -32,7 +32,7 @@ final class BuildGuard {
 		ServerLevel l = (ServerLevel) p.level();
 		if (pend != null && l.getGameTime() < pend.until()) {
 			if (Conversation.has(t, "כן", "yes", "בסדר")) return pend.text();
-			if (Conversation.has(t, "לא", "no", "ביטול")) {
+			if (Conversation.no(t, "לבנות", "תבני", "build")) {
 				say(p, "בסדר, לא בונה פה 👍 לך למקום פנוי ותבקש שוב");
 				return null;
 			}

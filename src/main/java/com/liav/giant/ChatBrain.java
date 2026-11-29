@@ -9,6 +9,8 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -80,8 +82,10 @@ public final class ChatBrain {
 		}
 
 		// --- her feelings come first ---
-		boolean no = has(t, " לא ", " לא!", " לא.", " no ", " nope ", " never ");
-		boolean yes = has(t, " כן", "בסדר", "מסכים", "מסכימה", "סליחה", "אוהב", " yes", " ok", "okay", "sorry", "i love");
+		// "no" counts only when it answers her question, not when "לא" is part of another sentence
+		boolean no = g.owed() != null && g.owed().isWish() ? Conversation.no(t, g.owed().name()) : Conversation.no(t);
+		boolean yes = !no && !has(t, " לא ", " no ", " never ")
+				&& has(t, " כן", "בסדר", "מסכים", "מסכימה", "סליחה", "אוהב", " yes", " ok", "okay", "sorry", "i love");
 		if (g.isKeepingYou()) {
 			g.cageChat(t);
 			return;
@@ -146,6 +150,36 @@ public final class ChatBrain {
 			g.orderPutDown();
 			g.say("בסדר, הורדתי אותך 🙂");
 			return false;
+		}
+		if (Battles.chat(g, player, t)) return false;
+		if (MiniGames.chat(g, player, t)) return false;
+		if (LifeTogether.chat(g, player, t)) return false;
+		if (Activity.chat(player, t)) return false;
+		if (Adventures.chat(g, player, t)) return false;
+		if (MorePowers.chat(g, player, t)) return false;
+		if (Family.chat(g, player, t)) return false;
+		if (Events.chat(g, player, t)) return false;
+		if (BigPowers.chat(g, player, t)) return false; // your own powers
+		// --- YOU want endless hearts ---
+		if (has(t, "אינסוף", "אין סוף", "אין-סוף", "infinite", "endless") && has(t, "חיים", "לבבות", "health", "hearts", "life", "lives")) {
+			boolean cancel = t.matches(".*(בלי|בטלי|תבטלי|תפסיקי|stop|cancel)\\s+(את\\s+)?ה?(אינסוף|אין.סוף|infinite|endless).*");
+			if (cancel) {
+				player.removeEffect(MobEffects.RESISTANCE);
+				player.removeEffect(MobEffects.REGENERATION);
+				g.say("ביטלתי, עכשיו יש לך חיים רגילים 🙂");
+				return false;
+			}
+			if (has(t, "אני רוצה", " לי ", "i want", "give me") && !has(t, " לך ", "תהיי")) {
+				if (BigAndSmall.weak(player)) {
+					g.say("עוד לא! 🥺 קודם הלבבות שלך צריכים לחזור");
+					return false;
+				}
+				player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, MobEffectInstance.INFINITE_DURATION, 4));
+				player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MobEffectInstance.INFINITE_DURATION, 4));
+				player.setHealth(player.getMaxHealth());
+				g.say("♾️❤️ יש לך אין סוף חיים! כלום לא יכול לפגוע בך (\"תבטלי אין סוף חיים\" כדי להפסיק)");
+				return true;
+			}
 		}
 		// --- help! I'm stuck ---
 		if (has(t, "תקוע", "תקועה", "נתקעתי", "הצילו", "הצילי", "תצילי", "להציל", "stuck", "help me", "save me", "rescue")) {
@@ -593,7 +627,7 @@ public final class ChatBrain {
 		// --- health ---
 		if (has(t, "חיים", "לבבות", "health", "hp")) {
 			if (unpaid(g)) return false;
-			if (has(t, "אינסוף", "בלתי מנוצחת", "infinite", "god")) {
+			if (has(t, "אינסוף", "אין סוף", "בלתי מנוצחת", "infinite", "god")) {
 				g.setPermanentlyInvulnerable(true);
 				g.say("עכשיו אני בלתי מנוצחת! ♾️");
 			} else {

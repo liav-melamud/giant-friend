@@ -283,7 +283,7 @@ public class GiantEntity extends PathfinderMob {
 	}
 
 	public static GiantEntity findNearest(ServerPlayer p, double range) {
-		return findAll(p, range).stream().filter(g -> !g.sister).min(Comparator.comparingDouble(g -> g.distanceToSqr(p))).orElse(null);
+		return findAll(p, range).stream().filter(g -> !g.sister && !g.entityTags().contains(Extras.TWIN_TAG)).min(Comparator.comparingDouble(g -> g.distanceToSqr(p))).orElse(null);
 	}
 
 	// ---------- the bag (netherite she owns but does not wear) ----------
@@ -592,6 +592,12 @@ public class GiantEntity extends PathfinderMob {
 			lastFollowDist = flatDistanceToBoss();
 			return;
 		}
+	}
+
+	/** Floating where something else puts her (flying with wings, on a dragon, as a boat). */
+	void setHovering(boolean on) {
+		entityData.set(FLYING, on);
+		if (on) getNavigation().stop();
 	}
 
 	// ---------- size ----------
@@ -1456,7 +1462,8 @@ public class GiantEntity extends PathfinderMob {
 			refusals = 0;
 			startKidnap();
 		} else {
-			say("😢 עוד \"לא\" אחד ואני לוקחת אותך איתי הביתה... ולא נותנת לך לצאת 😤");
+			String what = owed() == null ? "" : "ביקשתי " + owed().name() + " ואמרת לא... ";
+			say("😢 " + what + "עוד \"לא\" אחד ואני לוקחת אותך איתי הביתה... ולא נותנת לך לצאת 😤");
 		}
 	}
 
@@ -2150,6 +2157,7 @@ public class GiantEntity extends PathfinderMob {
 							&& !(e instanceof GiantEntity) && enemyFilter != null && enemyFilter.test(e));
 			enemy = list.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(this))).orElse(null);
 			if (enemy == null) {
+				if (Battles.ongoing(this)) return; // the next wave is on its way
 				say("ניצחתי את כולם! 🏆");
 				mode = Mode.FOLLOW;
 				return;
@@ -2180,9 +2188,12 @@ public class GiantEntity extends PathfinderMob {
 		if (attackCooldown <= 0) {
 			attackCooldown = cooldown;
 			hitAnimation();
+			// in a battle she leaves you something to do
+			if (target.entityTags().contains(Battles.TAG)) { damage *= 0.4f; attackCooldown = cooldown * 2; }
 			target.hurtServer(level, damageSources().mobAttack(this), damage);
 			Vec3 push = target.position().subtract(position()).multiply(1, 0, 1).normalize().scale(damage > 10 ? 2.0 : 0.8);
-			target.push(push.x, 0.6, push.z);
+			// in a battle the enemy stays in front of you instead of flying away
+			if (!target.entityTags().contains(Battles.TAG)) target.push(push.x, 0.6, push.z);
 		}
 	}
 
