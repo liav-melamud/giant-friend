@@ -1,6 +1,6 @@
 # Giant Friend (Hebrew)
 
-## ⬇️ [להוריד / Download](https://github.com/liav-melamud/giant-friend/releases/latest/download/giant-friend-1.3.2.jar)
+## ⬇️ [להוריד / Download](https://github.com/liav-melamud/giant-friend/releases/latest/download/giant-friend-1.4.0.jar)
 
 צריך Minecraft **26.3**, [Fabric Loader](https://fabricmc.net/use/installer/) ו-[Fabric API](https://modrinth.com/mod/fabric-api). את הקובץ שמים בתיקיית `mods`.
 Needs Minecraft **26.3**, Fabric Loader and Fabric API. Put the file in your `mods` folder.
@@ -17,7 +17,7 @@ Build it with Java 25: `./gradlew build` (the mod file appears in `build/libs/`)
 ## התקנה
 1. להתקין Fabric Loader ל-26.3 (https://fabricmc.net/use/installer/).
 2. לשים בתיקיית `~/Library/Application Support/minecraft/mods`:
-   - `build/libs/giant-friend-1.3.2.jar`
+   - `build/libs/giant-friend-1.4.0.jar`
    - Fabric API עבור 26.3
 3. להפעיל בלאנצ'ר את הפרופיל `fabric-loader-…-26.3`.
 
